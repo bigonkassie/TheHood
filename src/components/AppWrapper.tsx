@@ -1,3 +1,4 @@
+/* eslint-disable react-hooks/set-state-in-effect */
 'use client'
 
 import { useState, useEffect } from 'react'
@@ -19,14 +20,35 @@ export type Session = {
 
 type Page = 'home' | 'signin' | 'signup'
 
+const APP_USER = process.env.NEXT_PUBLIC_ADMIN_USERNAME
+const APP_PASS = process.env.NEXT_PUBLIC_ADMIN_PASSWORD
+
 export default function AppWrapper() {
   const [session, setSession] = useState<Session | null>(null)
   const [loading, setLoading] = useState(true)
+  const [authorized, setAuthorized] = useState(false)
   const [page, setPage] = useState<Page>('home')
   const [fromDropTest, setFromDropTest] = useState(false)
   const [showDropTest, setShowDropTest] = useState(false)
 
   useEffect(() => {
+    if (sessionStorage.getItem('app_access') === '1') {
+      setAuthorized(true)
+    } else {
+      const user = window.prompt('Username:')
+      if (user === null) { window.location.href = '/'; return }
+      const pass = window.prompt('Password:')
+      if (pass === null) { window.location.href = '/'; return }
+      if (user === APP_USER && pass === APP_PASS) {
+        sessionStorage.setItem('app_access', '1')
+        setAuthorized(true)
+      } else {
+        window.alert('Incorrect credentials.')
+        window.location.href = '/'
+        return
+      }
+    }
+
     const raw = localStorage.getItem('naborhood_session')
     if (raw) {
       try {
@@ -64,7 +86,7 @@ export default function AppWrapper() {
     }
   }
 
-  if (loading) {
+  if (!authorized || loading) {
     return (
       <div style={{ background: '#0A0A0A', minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
         <div style={{ width: '20px', height: '20px', borderRadius: '50%', border: '2px solid #AAFF45', borderTopColor: 'transparent', animation: 'spin 0.8s linear infinite' }} />
