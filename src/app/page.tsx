@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import Link from 'next/link'
+import DropTestForm, { type DropTestSubmission } from '@/components/DropTestForm'
 
 const LANDING_CSS = `
   *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
@@ -804,14 +804,9 @@ const LANDING_CSS = `
 export default function LandingPage() {
   const [creatorsCount, setCreatorsCount] = useState(33)
   const [videosCount, setVideosCount] = useState(12)
-  const [formSubmitted, setFormSubmitted] = useState(false)
-  const [successEmail, setSuccessEmail] = useState('')
-  const [uploadedFile, setUploadedFile] = useState<File | null>(null)
-  const [isDragOver, setIsDragOver] = useState(false)
   const [waitlistOpen, setWaitlistOpen] = useState(false)
   const [waitlistSuccess, setWaitlistSuccess] = useState(false)
   const navRef = useRef<HTMLElement>(null)
-  const sessionVideosRef = useRef<Record<string, File>>({})
 
   useEffect(() => {
     const SEEDS: Record<string, number> = { creators: 33, videos: 12 }
@@ -895,16 +890,6 @@ export default function LandingPage() {
     el.addEventListener('animationend', () => el.classList.remove('hc-bump'), { once: true })
   }
 
-  function showFieldError(fieldId: string) {
-    const field = document.getElementById(fieldId) as HTMLInputElement | null
-    if (!field) return
-    field.style.borderColor = '#FF5555'
-    field.focus()
-    setTimeout(() => { field.style.borderColor = '' }, 2000)
-    field.style.animation = 'none'
-    void field.offsetHeight
-    field.style.animation = 'shake 0.3s ease'
-  }
 
   function escHtml(str: string | null | undefined) {
     if (!str) return '—'
@@ -953,40 +938,22 @@ export default function LandingPage() {
         <td>${escHtml(s.challenge)}</td>
         <td>${escHtml(s.videoFilename)}</td>
         <td style="white-space:nowrap;">${fmtDate(s.submittedAt)}</td>
-        <td>${sessionVideosRef.current[s.id] ? `<button class="admin-dl-btn">↓ Download</button>` : `<span class="admin-no-video">Auto-downloaded on submit</span>`}</td>
+        <td>${s.videoUrl ? `<a href="${escHtml(s.videoUrl)}" target="_blank" rel="noopener noreferrer" style="color:var(--accent);">↗ View video</a>` : `<span class="admin-no-video">No video</span>`}</td>
       </tr>`
     ).join('')
   }
 
-  function handleDropTestSubmit(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault()
-    const form = e.currentTarget
-    const name = (form.querySelector('#field-name') as HTMLInputElement).value.trim()
-    const email = (form.querySelector('#field-email') as HTMLInputElement).value.trim()
-    const handles = (form.querySelector('#field-handles') as HTMLInputElement).value.trim()
-    const platform = (form.querySelector('#field-platform') as HTMLSelectElement).value
-    const type = (form.querySelector('#field-type') as HTMLSelectElement).value
-    const challenge = (form.querySelector('#field-challenge') as HTMLTextAreaElement).value.trim()
-
-    if (!name) { showFieldError('field-name'); return }
-    if (!email || !email.includes('@')) { showFieldError('field-email'); return }
-    if (!platform) { showFieldError('field-platform'); return }
-    if (!type) { showFieldError('field-type'); return }
-
-    const submission = {
-      id: Date.now().toString(), name, email, handles, platform,
-      creatorType: type, challenge,
-      videoFilename: uploadedFile ? uploadedFile.name : null,
-      submittedAt: new Date().toISOString(),
-    }
+  function handleDropTestSuccess(data: DropTestSubmission) {
+    const id = Date.now().toString()
+    const submission = { id, ...data }
 
     const all = JSON.parse(localStorage.getItem('naborhood_submissions') || '[]')
     all.push(submission)
     localStorage.setItem('naborhood_submissions', JSON.stringify(all))
 
     const seenEmails = JSON.parse(localStorage.getItem('naborhood_seen_emails') || '[]')
-    if (!seenEmails.includes(email)) {
-      seenEmails.push(email)
+    if (!seenEmails.includes(data.email)) {
+      seenEmails.push(data.email)
       localStorage.setItem('naborhood_seen_emails', JSON.stringify(seenEmails))
       const newCreators = getCounter('creators') + 1
       setCounter('creators', newCreators)
@@ -994,25 +961,12 @@ export default function LandingPage() {
       bumpCounterEl('hero-creators-count')
     }
 
-    if (uploadedFile) {
+    if (data.videoFilename) {
       const newVideos = getCounter('videos') + 1
       setCounter('videos', newVideos)
       setVideosCount(newVideos)
       bumpCounterEl('hero-videos-count')
-      sessionVideosRef.current[submission.id] = uploadedFile
-      const url = URL.createObjectURL(uploadedFile)
-      const a = document.createElement('a')
-      a.href = url; a.download = 'droptest_' + submission.id + '_' + uploadedFile.name
-      document.body.appendChild(a); a.click(); document.body.removeChild(a)
-      setTimeout(() => URL.revokeObjectURL(url), 8000)
     }
-
-    setSuccessEmail(email)
-    setFormSubmitted(true)
-    setTimeout(() => {
-      const sc = document.getElementById('success-card')
-      if (sc) sc.scrollIntoView({ behavior: 'smooth', block: 'center' })
-    }, 100)
   }
 
   function handleWaitlistSubmit(e: React.FormEvent<HTMLFormElement>) {
@@ -1081,8 +1035,7 @@ export default function LandingPage() {
             </a>
             <div className="nav-links">
               <a href="#how-it-works" className="nav-link">How it works</a>
-              <Link href="/app" className="nav-open-app">Open App →</Link>
-              <a href="#drop-test" className="nav-cta">Run your free Drop Test ↓</a>
+<a href="#drop-test" className="nav-cta">Run your free Drop Test ↓</a>
             </div>
             <a href="#drop-test" className="nav-mobile-cta" style={{ display: 'none' }}>Free Drop Test ↓</a>
           </div>
@@ -1319,90 +1272,7 @@ export default function LandingPage() {
             <h2 className="section-heading">Your next post deserves to perform.</h2>
             <p className="section-subheading">Find out what to tweak and how.</p>
           </div>
-          <div className="form-shell reveal reveal-d1">
-            <div id="form-visible" style={{ display: formSubmitted ? 'none' : 'block' }}>
-              <form id="droptest-form" noValidate onSubmit={handleDropTestSubmit}>
-                <div className="form-row">
-                  <div className="form-group">
-                    <label className="form-label" htmlFor="field-name">Your name</label>
-                    <input type="text" id="field-name" className="form-input" placeholder="Your full name" required />
-                  </div>
-                  <div className="form-group">
-                    <label className="form-label" htmlFor="field-email">Email address</label>
-                    <input type="email" id="field-email" className="form-input" placeholder="you@email.com" required />
-                  </div>
-                </div>
-                <div className="form-group">
-                  <label className="form-label" htmlFor="field-handles">Your social media handles</label>
-                  <p className="form-sublabel">Add your handles for the platforms you post on e.g. @yourname on TikTok, @yourname on Instagram</p>
-                  <input type="text" id="field-handles" className="form-input" placeholder="@yourname on TikTok, @yourname on Instagram..." />
-                </div>
-                <div className="form-row">
-                  <div className="form-group">
-                    <label className="form-label" htmlFor="field-platform">Platform for this video</label>
-                    <select id="field-platform" className="form-select" required defaultValue="">
-                      <option value="" disabled>Select platform…</option>
-                      <option value="TikTok">TikTok</option>
-                      <option value="Instagram Reels">Instagram Reels</option>
-                      <option value="YouTube Shorts">YouTube Shorts</option>
-                      <option value="All of them">All of them</option>
-                      <option value="Other">Other</option>
-                    </select>
-                  </div>
-                  <div className="form-group">
-                    <label className="form-label" htmlFor="field-type">What kind of creator are you?</label>
-                    <select id="field-type" className="form-select" required defaultValue="">
-                      <option value="" disabled>Select type…</option>
-                      <option value="Music Artist">Music Artist</option>
-                      <option value="Content Creator">Content Creator</option>
-                      <option value="Brand">Brand</option>
-                      <option value="Skit Maker">Skit Maker</option>
-                      <option value="Fashion Creator">Fashion Creator</option>
-                      <option value="Lifestyle Vlogger">Lifestyle Vlogger</option>
-                      <option value="Other">Other</option>
-                    </select>
-                  </div>
-                </div>
-                <div className="form-group">
-                  <label className="form-label" htmlFor="field-challenge">Your biggest content challenge right now</label>
-                  <textarea id="field-challenge" className="form-textarea" rows={3} placeholder="Tell us what's been frustrating you about your content…"></textarea>
-                </div>
-                <div className="form-group">
-                  <label className="form-label">Upload your video</label>
-                  <div
-                    className={`upload-zone${uploadedFile ? ' has-file' : ''}${isDragOver ? ' dragover' : ''}`}
-                    onDragOver={(e) => { e.preventDefault(); setIsDragOver(true) }}
-                    onDragLeave={() => setIsDragOver(false)}
-                    onDrop={handleDrop}
-                  >
-                    <input type="file" id="video-file" accept="video/mp4,video/mov,video/quicktime,video/*" onChange={(e) => { const f = e.target.files?.[0]; if (f) setUploadedFile(f) }} />
-                    <div className="upload-default-content">
-                      <div className="upload-icon-wrap">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-                          <polyline points="16 16 12 12 8 16"/><line x1="12" y1="12" x2="12" y2="21"/>
-                          <path d="M20.39 18.39A5 5 0 0 0 18 9h-1.26A8 8 0 1 0 3 16.3"/>
-                        </svg>
-                      </div>
-                      <div className="upload-title">Drop your video here</div>
-                      <div className="upload-sub">MP4 or MOV · Max 2 minutes · Your first Drop Test is free</div>
-                      <span className="upload-browse">Browse files</span>
-                    </div>
-                    <div className="upload-file-info">
-                      <span className="upload-check">✓</span>
-                      <span>{uploadedFile ? uploadedFile.name : 'video.mp4'}</span>
-                    </div>
-                  </div>
-                </div>
-                <button type="submit" className="btn-submit">Submit my Drop Test ↓</button>
-              </form>
-            </div>
-            <div className={`success-card${formSubmitted ? ' show' : ''}`} id="success-card">
-              <div className="success-check-circle">✓</div>
-              <h3 className="success-heading">You&apos;re in the naborhood.</h3>
-              <p className="success-body">Your Drop Test is being processed. Your brief lands in your inbox within 60 minutes — usually faster. Keep an eye on <strong style={{ color: 'var(--accent)' }}>{successEmail}</strong></p>
-              <p className="success-fine">We&apos;ll be in touch with your brief soon. Big things are coming to the naborhood.</p>
-            </div>
-          </div>
+          <DropTestForm onSubmitSuccess={handleDropTestSuccess} />
         </div>
       </section>
 
@@ -1540,10 +1410,4 @@ export default function LandingPage() {
     </>
   )
 
-  function handleDrop(e: React.DragEvent) {
-    e.preventDefault()
-    setIsDragOver(false)
-    const file = e.dataTransfer.files[0]
-    if (file && file.type.startsWith('video/')) setUploadedFile(file)
-  }
 }
