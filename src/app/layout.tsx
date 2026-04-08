@@ -1,6 +1,9 @@
 import type { Metadata } from 'next'
-import { Fraunces, Outfit, Syne, DM_Sans } from 'next/font/google'
+import { Fraunces, Outfit, Syne, DM_Sans, Geist } from 'next/font/google'
 import './globals.css'
+import { cn } from "@/lib/utils";
+
+const geist = Geist({subsets:['latin'],variable:'--font-sans'});
 
 const fraunces = Fraunces({
   subsets: ['latin'],
@@ -83,7 +86,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${fraunces.variable} ${outfit.variable} ${syne.variable} ${dmSans.variable}`}>
+    <html lang="en" className={cn(fraunces.variable, outfit.variable, syne.variable, dmSans.variable, "font-sans", geist.variable)}>
       <body>{children}</body>
     </html>
   )
