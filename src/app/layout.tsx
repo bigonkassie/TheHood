@@ -1,9 +1,9 @@
 import type { Metadata } from 'next'
-import { Fraunces, Outfit, Syne, DM_Sans, Geist } from 'next/font/google'
+import { Fraunces, Outfit, Syne, DM_Sans } from 'next/font/google'
 import './globals.css'
-import { cn } from "@/lib/utils";
-
-const geist = Geist({subsets:['latin'],variable:'--font-sans'});
+import { cn } from "@/lib/utils"
+import { TooltipProvider } from "@/components/ui/tooltip"
+import { Toaster } from "@/components/ui/sonner"
 
 const fraunces = Fraunces({
   subsets: ['latin'],
@@ -86,8 +86,22 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={cn(fraunces.variable, outfit.variable, syne.variable, dmSans.variable, "font-sans", geist.variable)}>
-      <body>{children}</body>
+    <html
+      lang="en"
+      className={cn(
+        'dark',
+        fraunces.variable,
+        outfit.variable,
+        syne.variable,
+        dmSans.variable,
+      )}
+    >
+      <body>
+        <TooltipProvider>
+          {children}
+          <Toaster position="bottom-right" richColors />
+        </TooltipProvider>
+      </body>
     </html>
   )
 }
